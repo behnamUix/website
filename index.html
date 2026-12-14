@@ -374,6 +374,86 @@
         font-weight: 800;
         pointer-events: none;
       }
+      .hero-model-controls {
+        position: absolute;
+        z-index: 5;
+        left: 8px;
+        bottom: 8px;
+        width: min(310px, calc(100% - 16px));
+        padding: 10px 12px;
+        border: 1px solid #e7ece9;
+        border-radius: 14px;
+        background: #ffffffed;
+        box-shadow: 0 12px 30px #173d2a18;
+        direction: rtl;
+        backdrop-filter: blur(12px);
+      }
+      .model-control-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .model-control-row + .model-control-row {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--line);
+      }
+      .model-control-label {
+        font-size: 10px;
+        font-weight: 900;
+        white-space: nowrap;
+      }
+      .paint-swatches {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .paint-swatch {
+        width: 21px;
+        height: 21px;
+        padding: 0;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 0 0 1px #cbd5cf;
+        cursor: pointer;
+      }
+      .paint-swatch[aria-pressed="true"] {
+        box-shadow: 0 0 0 2px var(--green);
+      }
+      .light-control {
+        display: flex;
+        align-items: center;
+        flex: 1;
+        gap: 8px;
+      }
+      .light-control input {
+        width: 100%;
+        min-width: 60px;
+        accent-color: var(--green);
+        cursor: pointer;
+      }
+      #lightValue {
+        min-width: 34px;
+        color: var(--green-dark);
+        font-size: 10px;
+        font-weight: 900;
+        text-align: left;
+        direction: ltr;
+      }
+      @media (max-width: 560px) {
+        .hero-model-controls {
+          bottom: 4px;
+          left: 4px;
+          width: min(290px, calc(100% - 8px));
+          padding: 8px 10px;
+        }
+        .hero-note {
+          bottom: auto;
+          top: 4%;
+          right: 2%;
+        }
+      }
       .hero-pin {
         position: absolute;
         z-index: 3;
@@ -1231,6 +1311,73 @@
                 role="img"
                 aria-label="مدل سه‌بعدی خودروی آماده اجاره"
               ></div>
+              <div class="hero-model-controls" aria-label="تنظیمات نمایش خودرو">
+                <div class="model-control-row">
+                  <span class="model-control-label">رنگ بدنه</span>
+                  <div
+                    class="paint-swatches"
+                    id="paintSwatches"
+                    aria-label="انتخاب رنگ خودرو"
+                  >
+                    <button
+                      class="paint-swatch"
+                      type="button"
+                      data-color="#f2f2f2"
+                      aria-label="سفید"
+                      aria-pressed="true"
+                      style="background: #f2f2f2"
+                    ></button>
+                    <button
+                      class="paint-swatch"
+                      type="button"
+                      data-color="#17191b"
+                      aria-label="مشکی"
+                      aria-pressed="false"
+                      style="background: #17191b"
+                    ></button>
+                    <button
+                      class="paint-swatch"
+                      type="button"
+                      data-color="#c9232d"
+                      aria-label="قرمز"
+                      aria-pressed="false"
+                      style="background: #c9232d"
+                    ></button>
+                    <button
+                      class="paint-swatch"
+                      type="button"
+                      data-color="#1769aa"
+                      aria-label="آبی"
+                      aria-pressed="false"
+                      style="background: #1769aa"
+                    ></button>
+                    <button
+                      class="paint-swatch"
+                      type="button"
+                      data-color="#159568"
+                      aria-label="سبز"
+                      aria-pressed="false"
+                      style="background: #159568"
+                    ></button>
+                  </div>
+                </div>
+                <div class="model-control-row">
+                  <label class="model-control-label" for="lightIntensity"
+                    >شدت نور</label
+                  >
+                  <div class="light-control">
+                    <input
+                      id="lightIntensity"
+                      type="range"
+                      min="0.4"
+                      max="2"
+                      step="0.1"
+                      value="1"
+                    />
+                    <output id="lightValue" for="lightIntensity">1.0×</output>
+                  </div>
+                </div>
+              </div>
               <div class="hero-note">
                 <em>خودروی دلخواهت</em><b>فقط چند قدم تا سفر</b>
               </div>
@@ -1645,7 +1792,8 @@
         container.appendChild(renderer.domElement);
 
         // Soft studio lighting that matches the existing light hero design.
-        scene.add(new THREE.AmbientLight(0xffffff, 2.0));
+        const ambientLight = new THREE.AmbientLight(0xffffff, 2.0);
+        scene.add(ambientLight);
 
         const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
         keyLight.position.set(5, 8, 6);
@@ -1658,6 +1806,114 @@
         const rimLight = new THREE.DirectionalLight(0xffffff, 2.0);
         rimLight.position.set(0, 5, -7);
         scene.add(rimLight);
+
+        // Keep the original light values so the intensity slider scales the studio setup.
+        const baseLightLevels = {
+          ambient: 2.0,
+          key: 3.2,
+          fill: 1.8,
+          rim: 2.0,
+        };
+        const lightSlider = document.getElementById("lightIntensity");
+        const lightValue = document.getElementById("lightValue");
+
+        function updateLightIntensity(value) {
+          const multiplier = Number(value);
+          ambientLight.intensity = baseLightLevels.ambient * multiplier;
+          keyLight.intensity = baseLightLevels.key * multiplier;
+          fillLight.intensity = baseLightLevels.fill * multiplier;
+          rimLight.intensity = baseLightLevels.rim * multiplier;
+          if (lightValue) lightValue.textContent = multiplier.toFixed(1) + "×";
+        }
+
+        if (lightSlider) {
+          lightSlider.addEventListener("input", (event) => {
+            updateLightIntensity(event.target.value);
+          });
+          updateLightIntensity(lightSlider.value);
+        }
+
+        // Car paint is applied to body/paint materials, leaving glass, tires and trim unchanged.
+        let paintMaterials = [];
+        const excludedPartPattern =
+          /glass|window|windshield|screen|wheel|tire|tyre|rubber|interior|seat|leather|light|lamp|chrome|metal|trim|شیشه|لاستیک|چرخ|داخلی/i;
+        const bodyPartPattern =
+          /body|paint|carbody|exterior|shell| кузов|بدنه|رنگ/i;
+
+        function collectPaintMaterials(root) {
+          const all = [];
+          const namedBody = [];
+
+          root.traverse((object) => {
+            if (!object.isMesh || !object.material) return;
+            const materials = Array.isArray(object.material)
+              ? object.material
+              : [object.material];
+
+            materials.forEach((material) => {
+              if (!material || !material.color || material.transparent) return;
+              const partName = `${object.name || ""} ${material.name || ""}`;
+              if (excludedPartPattern.test(partName)) return;
+              const entry = { material, partName };
+              all.push(entry);
+              if (bodyPartPattern.test(partName)) namedBody.push(entry);
+            });
+          });
+
+          // Prefer explicitly named body materials; otherwise use non-transparent,
+          // non-dark exterior candidates from the GLB.
+          let candidates = namedBody.length
+            ? namedBody
+            : all.filter(({ material }) => {
+                const color = material.color;
+                return color && Math.max(color.r, color.g, color.b) > 0.28;
+              });
+
+          const unique = new Set();
+          paintMaterials = candidates
+            .filter(({ material }) => {
+              if (unique.has(material)) return false;
+              unique.add(material);
+              return true;
+            })
+            .map(({ material }) => ({
+              material,
+              originalColor: material.color.clone(),
+            }));
+        }
+
+        function setCarPaint(hexColor) {
+          if (!paintMaterials.length) {
+            console.warn(
+              "No suitable car paint materials found in this GLB model.",
+            );
+            return;
+          }
+          const paintColor = new THREE.Color(hexColor);
+          paintMaterials.forEach(({ material, originalColor }) => {
+            // Preserve each material's original brightness while changing its hue.
+            const luminance = Math.max(
+              0.35,
+              originalColor.r * 0.2126 +
+                originalColor.g * 0.7152 +
+                originalColor.b * 0.0722,
+            );
+            material.color.copy(paintColor).multiplyScalar(luminance / 0.75);
+            material.needsUpdate = true;
+          });
+        }
+
+        const paintSwatches = document.getElementById("paintSwatches");
+        if (paintSwatches) {
+          paintSwatches.addEventListener("click", (event) => {
+            const swatch = event.target.closest("[data-color]");
+            if (!swatch) return;
+            setCarPaint(swatch.dataset.color);
+            paintSwatches.querySelectorAll("[data-color]").forEach((button) => {
+              button.setAttribute("aria-pressed", String(button === swatch));
+            });
+          });
+        }
 
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
@@ -1686,10 +1942,15 @@
         const loader = new GLTFLoader();
 
         loader.load(
-          "models/model.glb",
+          "./models/model.glb",
           (gltf) => {
             const model = gltf.scene;
             scene.add(model);
+            collectPaintMaterials(model);
+            const selectedPaint = document.querySelector(
+              '#paintSwatches [aria-pressed="true"]',
+            );
+            if (selectedPaint) setCarPaint(selectedPaint.dataset.color);
 
             // Center the model and automatically fit it inside the hero viewer.
             const bounds = new THREE.Box3().setFromObject(model);
