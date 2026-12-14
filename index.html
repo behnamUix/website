@@ -18,6 +18,13 @@
       href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap"
       rel="stylesheet"
     />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        }
+      }
+    </script>
     <style>
       :root {
         --green: #079968;
@@ -337,13 +344,35 @@
         mask-image: radial-gradient(ellipse, #000 5%, transparent 70%);
         transform: rotate(-14deg);
       }
-      .hero-car {
+      .hero-3d-viewer {
         position: relative;
         z-index: 2;
         width: min(690px, 125%);
+        height: 100%;
+        min-height: 270px;
         max-width: none;
-        filter: drop-shadow(0 24px 16px #1b302b25);
+        cursor: grab;
+        touch-action: pan-y;
         animation: carIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+      .hero-3d-viewer:active {
+        cursor: grabbing;
+      }
+      .hero-3d-viewer canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+      }
+      .hero-3d-loading {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: var(--green-dark);
+        font-size: 12px;
+        font-weight: 800;
+        pointer-events: none;
       }
       .hero-pin {
         position: absolute;
@@ -975,9 +1004,6 @@
           margin: 0;
           grid-row: 1;
         }
-        .hero-car {
-          width: min(650px, 115%);
-        }
         .hero-orbit {
           width: 75%;
           height: 260px;
@@ -1199,11 +1225,12 @@
               <div class="hero-gridlines"></div>
               <div class="hero-orbit"></div>
               <div class="hero-pin"><span>⌖</span></div>
-              <img
-                class="hero-car"
-                src="img/hero.webp"
-                alt="خودروی آماده اجاره"
-              />
+              <div
+                id="hero3d"
+                class="hero-3d-viewer"
+                role="img"
+                aria-label="مدل سه‌بعدی خودروی آماده اجاره"
+              ></div>
               <div class="hero-note">
                 <em>خودروی دلخواهت</em><b>فقط چند قدم تا سفر</b>
               </div>
@@ -1364,18 +1391,6 @@
               شوید.
             </p>
             <a class="btn" href="#cars">مشاهده خودروها ←</a>
-            <title>3D Model Viewer</title>
-            <style>
-              body {
-                margin: 0;
-                background: #111;
-                overflow: hidden;
-              }
-
-              canvas {
-                display: block;
-              }
-            </style>
           </div>
         </div>
       </section>
@@ -1600,91 +1615,140 @@
       );
     </script>
     <script type="module">
-      import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-
+      import * as THREE from "three";
       import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js";
-
       import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js";
 
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x111111);
+      const container = document.getElementById("hero3d");
 
-      const camera = new THREE.PerspectiveCamera(
-        45,
-        window.innerWidth / window.innerHeight,
-        0.1,
-        1000,
-      );
+      if (container) {
+        const loading = document.createElement("div");
+        loading.className = "hero-3d-loading";
+        loading.textContent = "در حال بارگذاری مدل سه‌بعدی...";
+        container.appendChild(loading);
 
-      camera.position.set(4, 3, 6);
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: true,
+        });
 
-      const renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-      });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        renderer.domElement.setAttribute(
+          "aria-label",
+          "نمایش تعاملی مدل سه‌بعدی خودرو",
+        );
+        container.appendChild(renderer.domElement);
 
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        // Soft studio lighting that matches the existing light hero design.
+        scene.add(new THREE.AmbientLight(0xffffff, 2.0));
 
-      document.body.appendChild(renderer.domElement);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+        keyLight.position.set(5, 8, 6);
+        scene.add(keyLight);
 
-      // Lighting
-      scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+        const fillLight = new THREE.DirectionalLight(0xdff5eb, 1.8);
+        fillLight.position.set(-6, 3, -4);
+        scene.add(fillLight);
 
-      const light = new THREE.DirectionalLight(0xffffff, 3);
-      light.position.set(5, 10, 7);
-      scene.add(light);
+        const rimLight = new THREE.DirectionalLight(0xffffff, 2.0);
+        rimLight.position.set(0, 5, -7);
+        scene.add(rimLight);
 
-      // Controls
-      const controls = new OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.autoRotate = true;
-      controls.autoRotateSpeed = 2;
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.enablePan = false;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.1;
+        controls.minDistance = 1;
+        controls.maxDistance = 30;
+        controls.maxPolarAngle = Math.PI * 0.49;
 
-      // Load GLB
-      const loader = new GLTFLoader();
+        let modelReady = false;
 
-      loader.load(
-        "./free_porsche_911_carrera_4s.glb",
-        (gltf) => {
-          const model = gltf.scene;
+        function resizeViewer() {
+          const width = Math.max(container.clientWidth, 1);
+          const height = Math.max(container.clientHeight, 1);
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+          renderer.setSize(width, height, false);
+        }
 
-          scene.add(model);
+        const resizeObserver = new ResizeObserver(resizeViewer);
+        resizeObserver.observe(container);
+        resizeViewer();
 
-          // Center model
-          const box = new THREE.Box3().setFromObject(model);
-          const center = box.getCenter(new THREE.Vector3());
+        const loader = new GLTFLoader();
 
-          model.position.sub(center);
+        loader.load(
+          "./models/model.glb",
+          (gltf) => {
+            const model = gltf.scene;
+            scene.add(model);
 
-          // Fit camera
-          const size = box.getSize(new THREE.Vector3()).length();
-          camera.position.set(size, size * 0.7, size * 1.5);
-          camera.lookAt(0, 0, 0);
+            // Center the model and automatically fit it inside the hero viewer.
+            const bounds = new THREE.Box3().setFromObject(model);
+            const center = bounds.getCenter(new THREE.Vector3());
+            const size = bounds.getSize(new THREE.Vector3());
+            model.position.sub(center);
 
-          controls.target.set(0, 0, 0);
+            const maxDimension = Math.max(size.x, size.y, size.z);
+            const radius = Math.max(maxDimension * 0.5, 0.1);
+            const distance =
+              radius / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+
+            camera.position.set(
+              distance * 1.35,
+              distance * 0.62,
+              distance * 1.8,
+            );
+            camera.near = Math.max(radius / 100, 0.01);
+            camera.far = Math.max(distance * 10, 100);
+            camera.updateProjectionMatrix();
+
+            controls.target.set(0, 0, 0);
+            controls.minDistance = radius * 1.15;
+            controls.maxDistance = radius * 5;
+            controls.update();
+
+            loading.remove();
+            modelReady = true;
+          },
+          (event) => {
+            if (event.total) {
+              const percent = Math.round((event.loaded / event.total) * 100);
+              loading.textContent = `در حال بارگذاری مدل... ${percent}٪`;
+            }
+          },
+          (error) => {
+            console.error("GLB model loading failed:", error);
+            loading.textContent =
+              "بارگذاری مدل ناموفق بود؛ مسیر فایل GLB را بررسی کنید.";
+          },
+        );
+
+        function animate() {
+          requestAnimationFrame(animate);
           controls.update();
-        },
-        undefined,
-        (error) => console.error("Model loading error:", error),
-      );
+          renderer.render(scene, camera);
+        }
+        animate();
 
-      // Animation
-      function animate() {
-        requestAnimationFrame(animate);
-        controls.update();
-        renderer.render(scene, camera);
+        // Pause rendering while the hero is outside the viewport to save resources.
+        const visibilityObserver = new IntersectionObserver(([entry]) => {
+          if (entry.isIntersecting && modelReady) {
+            controls.autoRotate = true;
+          } else {
+            controls.autoRotate = false;
+          }
+        });
+        visibilityObserver.observe(container);
       }
-
-      animate();
-
-      window.addEventListener("resize", () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
     </script>
   </body>
 </html>
